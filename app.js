@@ -1,3 +1,4 @@
+
 (() => {
   "use strict";
 
@@ -113,14 +114,17 @@
 
     const imageWrap = document.createElement("div");
     imageWrap.className = "hr-news-image-wrap";
+
     if (item.image_path && client) {
       const { data } = client.storage.from(NEWS_BUCKET).getPublicUrl(item.image_path);
+
       if (data?.publicUrl) {
         const image = document.createElement("img");
         image.className = "hr-news-image";
         image.src = data.publicUrl;
         image.alt = item.title ? `Fotografía: ${item.title}` : "Imagen de la noticia";
         image.loading = "lazy";
+
         image.onerror = () => {
           image.remove();
           const fallback = document.createElement("div");
@@ -128,6 +132,7 @@
           fallback.textContent = "HR";
           imageWrap.appendChild(fallback);
         };
+
         imageWrap.appendChild(image);
       } else {
         const fallback = document.createElement("div");
@@ -167,13 +172,17 @@
     const details = document.createElement("details");
     const summary = document.createElement("summary");
     summary.textContent = "Leer noticia";
+
     const content = document.createElement("p");
     content.textContent = item.content;
-    details.append(summary, content);
 
+    details.append(summary, content);
     body.append(meta, title, excerpt, details);
 
-    const publicationTime = item.published_at ? new Date(item.published_at).getTime() : 0;
+    const publicationTime = item.published_at
+      ? new Date(item.published_at).getTime()
+      : 0;
+
     if (currentProfile?.role === "admin" && publicationTime > Date.now()) {
       const scheduled = document.createElement("div");
       scheduled.className = "hr-news-scheduled";
@@ -195,6 +204,7 @@
     }
 
     setStatus(newsStatus, "Cargando publicaciones…");
+
     const { data, error } = await client
       .from("news")
       .select("id, title, excerpt, content, category, published_at, image_path")
@@ -213,23 +223,29 @@
     }
 
     const visibleNews = data.filter(item =>
-      currentProfile?.role === "admin" || new Date(item.published_at).getTime() <= Date.now()
+      currentProfile?.role === "admin" ||
+      new Date(item.published_at).getTime() <= Date.now()
     );
+
     const scheduledCount = data.length - visibleNews.length;
+
     setStatus(
       newsStatus,
       visibleNews.length
         ? `${visibleNews.length} noticia${visibleNews.length === 1 ? "" : "s"} publicada${visibleNews.length === 1 ? "" : "s"}.${currentProfile?.role === "admin" && scheduledCount ? ` ${scheduledCount} programada${scheduledCount === 1 ? "" : "s"}.` : ""}`
         : "Todavía no hay noticias publicadas. ¡Pronto tendremos novedades!"
     );
+
     visibleNews.forEach(item => grid.appendChild(makeNewsCard(item)));
   }
 
   async function uploadNewsImage(file) {
     if (!file || file.size === 0) return null;
+
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
       throw new Error("Formato no válido. Utiliza JPG, PNG o WebP.");
     }
+
     if (file.size > MAX_IMAGE_BYTES) {
       throw new Error("La imagen supera el límite de 5 MB.");
     }
@@ -239,6 +255,7 @@
       "image/png": "png",
       "image/webp": "webp"
     };
+
     const extension = extensionByType[file.type];
     const uniqueName = `${crypto.randomUUID()}.${extension}`;
     const path = `${currentUser.id}/${uniqueName}`;
@@ -257,11 +274,13 @@
 
   $("accountOpen").addEventListener("click", (event) => {
     event.preventDefault();
+
     if (!dialog.open) dialog.showModal();
     if (!currentUser) setAuthMode("login");
   });
 
   $("accountClose").addEventListener("click", () => dialog.close());
+
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) dialog.close();
   });
@@ -269,36 +288,61 @@
   $("showLogin").addEventListener("click", () => setAuthMode("login"));
   $("showRegister").addEventListener("click", () => setAuthMode("register"));
 
+  // INICIO DE SESIÓN
+
   $("loginForm").addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!client) return setStatus(authStatus, "Configura Supabase antes de iniciar sesión.", "error");
 
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+
+    if (!client) {
+      return setStatus(authStatus, "Configura Supabase antes de iniciar sesión.", "error");
+    }
+
+    const form = new FormData(formElement);
     const email = String(form.get("email") || "").trim();
     const password = String(form.get("password") || "");
-    const submit = event.currentTarget.querySelector('button[type="submit"]');
+
+    const submit = formElement.querySelector('button[type="submit"]');
     submit.disabled = true;
+
     setStatus(authStatus, "Iniciando sesión…");
 
-    const { data, error } = await client.auth.signInWithPassword({ email, password });
+    const { data, error } = await client.auth.signInWithPassword({
+      email,
+      password
+    });
+
     submit.disabled = false;
 
-    if (error) return setStatus(authStatus, error.message, "error");
+    if (error) {
+      return setStatus(authStatus, error.message, "error");
+    }
+
     await loadProfile(data.user);
     setStatus(authStatus, "Sesión iniciada.", "success");
-    event.currentTarget.reset();
+    formElement.reset();
   });
+
+  // REGISTRO DE USUARIOS
 
   $("registerForm").addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!client) return setStatus(authStatus, "Configura Supabase antes de crear cuentas.", "error");
 
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+
+    if (!client) {
+      return setStatus(authStatus, "Configura Supabase antes de crear cuentas.", "error");
+    }
+
+    const form = new FormData(formElement);
     const displayName = String(form.get("displayName") || "").trim();
     const email = String(form.get("email") || "").trim();
     const password = String(form.get("password") || "");
-    const submit = event.currentTarget.querySelector('button[type="submit"]');
+
+    const submit = formElement.querySelector('button[type="submit"]');
     submit.disabled = true;
+
     setStatus(authStatus, "Creando cuenta…");
 
     const { data, error } = await client.auth.signUp({
@@ -309,11 +353,15 @@
         emailRedirectTo: window.location.origin + window.location.pathname
       }
     });
+
     submit.disabled = false;
 
-    if (error) return setStatus(authStatus, error.message, "error");
+    if (error) {
+      return setStatus(authStatus, error.message, "error");
+    }
 
-    event.currentTarget.reset();
+    formElement.reset();
+
     if (data.session && data.user) {
       await loadProfile(data.user);
       setStatus(authStatus, "Cuenta creada correctamente.", "success");
@@ -323,26 +371,40 @@
     }
   });
 
+  // CERRAR SESIÓN
+
   $("signOut").addEventListener("click", async () => {
     if (!client) return;
+
     const { error } = await client.auth.signOut();
-    if (error) return setStatus(authStatus, error.message, "error");
+
+    if (error) {
+      return setStatus(authStatus, error.message, "error");
+    }
+
     currentUser = null;
     currentProfile = null;
+
     updateAccountUI();
     setAuthMode("login");
     setStatus(authStatus, "Has cerrado sesión.", "success");
+
     await loadNews();
   });
 
   $("goAdmin").addEventListener("click", () => dialog.close());
+
+  // VISTA PREVIA DE FOTOGRAFÍAS
 
   $("newsImage").addEventListener("change", (event) => {
     const file = event.target.files?.[0];
     const preview = $("newsImagePreview");
     const image = $("newsImagePreviewImg");
 
-    if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+    if (previewObjectUrl) {
+      URL.revokeObjectURL(previewObjectUrl);
+    }
+
     previewObjectUrl = null;
 
     if (!file) {
@@ -354,45 +416,70 @@
     if (!ALLOWED_IMAGE_TYPES.includes(file.type) || file.size > MAX_IMAGE_BYTES) {
       preview.hidden = true;
       event.target.value = "";
-      setStatus(adminStatus, "La imagen debe ser JPG, PNG o WebP y pesar como máximo 5 MB.", "error");
+
+      setStatus(
+        adminStatus,
+        "La imagen debe ser JPG, PNG o WebP y pesar como máximo 5 MB.",
+        "error"
+      );
+
       return;
     }
 
     previewObjectUrl = URL.createObjectURL(file);
     image.src = previewObjectUrl;
     preview.hidden = false;
+
     setStatus(adminStatus, "");
   });
 
+  // PUBLICACIÓN DE NOTICIAS
+
   $("newsForm").addEventListener("submit", async (event) => {
     event.preventDefault();
+
+    const formElement = event.currentTarget;
+
     if (!client || !currentUser || currentProfile?.role !== "admin") {
       return setStatus(adminStatus, "No tienes permisos para publicar noticias.", "error");
     }
 
-    const form = new FormData(event.currentTarget);
+    const form = new FormData(formElement);
+
     const title = String(form.get("title") || "").trim();
     const category = String(form.get("category") || "Novedades del equipo");
     const excerpt = String(form.get("excerpt") || "").trim();
     const content = String(form.get("content") || "").trim();
     const publishedAtValue = String(form.get("publishedAt") || "");
+
     const chosenDate = new Date(publishedAtValue);
 
     if (!publishedAtValue || Number.isNaN(chosenDate.getTime())) {
-      return setStatus(adminStatus, "Selecciona una fecha y hora de publicación válidas.", "error");
+      return setStatus(
+        adminStatus,
+        "Selecciona una fecha y hora de publicación válidas.",
+        "error"
+      );
     }
 
     const imageFile = form.get("image");
-    const submit = event.currentTarget.querySelector('button[type="submit"]');
+
+    const submit = formElement.querySelector('button[type="submit"]');
     submit.disabled = true;
+
     setStatus(adminStatus, "Preparando la noticia…");
 
     let imagePath = null;
+
     try {
+      // SUBIR FOTOGRAFÍA
+
       if (imageFile instanceof File && imageFile.size > 0) {
         setStatus(adminStatus, "Subiendo fotografía…");
         imagePath = await uploadNewsImage(imageFile);
       }
+
+      // PREPARAR DATOS DE LA NOTICIA
 
       const payload = {
         title,
@@ -404,24 +491,43 @@
         author_id: currentUser.id
       };
 
+      // GUARDAR EN SUPABASE
+
       setStatus(adminStatus, "Guardando noticia…");
-      const { error } = await client.from("news").insert(payload);
+
+      const { error } = await client
+        .from("news")
+        .insert(payload);
 
       if (error) {
         if (imagePath) {
-          await client.storage.from(NEWS_BUCKET).remove([imagePath]);
+          await client.storage
+            .from(NEWS_BUCKET)
+            .remove([imagePath]);
         }
+
         throw error;
       }
 
-      event.currentTarget.reset();
-      if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+      // LIMPIAR FORMULARIO
+      // Se utiliza formElement, capturado antes de los await,
+      // para evitar el error de event.currentTarget === null.
+
+      formElement.reset();
+
+      if (previewObjectUrl) {
+        URL.revokeObjectURL(previewObjectUrl);
+      }
+
       previewObjectUrl = null;
+
       $("newsImagePreview").hidden = true;
       $("newsImagePreviewImg").removeAttribute("src");
+
       initializePublicationDate();
 
       const scheduled = chosenDate.getTime() > Date.now();
+
       setStatus(
         adminStatus,
         scheduled
@@ -429,31 +535,59 @@
           : "Noticia publicada correctamente.",
         "success"
       );
+
       await loadNews();
-      $("noticias").scrollIntoView({ behavior: "smooth" });
+
+      $("noticias").scrollIntoView({
+        behavior: "smooth"
+      });
+
     } catch (error) {
       console.error("Error al crear la noticia:", error);
-      setStatus(adminStatus, "No se pudo guardar la noticia: " + (error.message || "Error desconocido."), "error");
+
+      setStatus(
+        adminStatus,
+        "No se pudo guardar la noticia: " + (error.message || "Error desconocido."),
+        "error"
+      );
+
     } finally {
       submit.disabled = false;
     }
   });
 
+  // INICIALIZACIÓN DE SUPABASE
+
   if (!configured) {
-    setStatus(newsStatus, "Configura Supabase para activar el registro, el inicio de sesión y las noticias.");
-    setStatus(authStatus, "La web está preparada, pero falta conectar un proyecto Supabase. Consulta LEEME.txt.");
+    setStatus(
+      newsStatus,
+      "Configura Supabase para activar el registro, el inicio de sesión y las noticias."
+    );
+
+    setStatus(
+      authStatus,
+      "La web está preparada, pero falta conectar un proyecto Supabase. Consulta LEEME.txt."
+    );
+
   } else {
+
     client.auth.getSession().then(({ data, error }) => {
       if (error) console.warn(error.message);
+
       loadProfile(data?.session?.user || null);
       loadNews();
     });
+
     client.auth.onAuthStateChange((_event, session) => {
-      Promise.resolve().then(() => loadProfile(session?.user || null));
+      Promise.resolve().then(() =>
+        loadProfile(session?.user || null)
+      );
     });
+
     loadNews();
   }
 
   initializePublicationDate();
   setAuthMode("login");
+
 })();
