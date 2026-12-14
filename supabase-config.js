@@ -5,6 +5,6 @@
   NUNCA coloques aquí una clave secret o service_role.
 */
 window.HOLLOW_SUPABASE_CONFIG = {
-  url: "https://TU-PROYECTO.supabase.co",
-  publishableKey: "TU_CLAVE_PUBLISHABLE"
+  url: "https://zftxjuxztxtbvcpilzuk.supabase.co",
+  publishableKey: "sb_publishable_j2-17YOJOn2zK-8ENEQpcA__79PrdUI"
 };
